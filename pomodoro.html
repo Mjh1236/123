@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄钟</title>
+<style>
+  :root {
+    --bg: #0f0f0f;
+    --surface: #1a1a2e;
+    --text: #e0e0e0;
+    --text-secondary: #888;
+    --accent: #e94560;
+    --accent-glow: rgba(233,69,96,0.4);
+    --break-color: #4ecca3;
+    --break-glow: rgba(78,204,163,0.4);
+    --ring-bg: #252540;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .container {
+    text-align: center;
+    padding: 40px 30px;
+    max-width: 440px;
+    width: 100%;
+  }
+
+  .header {
+    margin-bottom: 30px;
+  }
+
+  .title {
+    font-size: 1.4rem;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+  }
+
+  /* Mode tabs */
+  .tabs {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+    margin-bottom: 32px;
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 4px;
+  }
+
+  .tab {
+    padding: 8px 18px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 500;
+    transition: all 0.25s;
+  }
+
+  .tab.active {
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 4px 15px var(--accent-glow);
+  }
+
+  .tab.break-active {
+    background: var(--break-color);
+    box-shadow: 0 4px 15px var(--break-glow);
+  }
+
+  /* Timer ring */
+  .timer-ring-wrap {
+    position: relative;
+    width: 280px;
+    height: 280px;
+    margin: 0 auto 24px;
+  }
+
+  .timer-ring {
+    transform: rotate(-90deg);
+    width: 280px;
+    height: 280px;
+  }
+
+  .ring-bg {
+    fill: none;
+    stroke: var(--ring-bg);
+    stroke-width: 8;
+  }
+
+  .ring-progress {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s linear, stroke 0.3s;
+  }
+
+  .ring-progress.break {
+    stroke: var(--break-color);
+  }
+
+  .time-display {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 4.2rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    letter-spacing: 2px;
+    color: #fff;
+  }
+
+  .status-text {
+    font-size: 0.95rem;
+    color: var(--text-secondary);
+    margin-bottom: 20px;
+    height: 24px;
+    line-height: 24px;
+    transition: color 0.3s;
+  }
+
+  .status-text.working { color: var(--accent); }
+  .status-text.breaking { color: var(--break-color); }
+
+  /* Buttons */
+  .btn-row {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+
+  .btn {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    border: none;
+    cursor: pointer;
+    font-size: 1.3rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  .btn:hover { transform: scale(1.06); }
+  .btn:active { transform: scale(0.95); }
+
+  .btn-play {
+    width: 64px;
+    height: 64px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 1.5rem;
+    box-shadow: 0 4px 20px var(--accent-glow);
+  }
+
+  .btn-play:hover { box-shadow: 0 6px 28px var(--accent-glow); }
+
+  .btn-play.running {
+    background: #ffc107;
+    box-shadow: 0 4px 20px rgba(255,193,7,0.4);
+    color: #1a1a1a;
+  }
+
+  /* Session counter */
+  .session-info {
+    display: flex;
+    justify-content: center;
+    gap: 28px;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+  }
+
+  .session-info span { font-weight: 600; color: #fff; }
+
+  /* Completion dots */
+  .dots {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 12px;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ring-bg);
+    transition: all 0.3s;
+  }
+
+  .dot.done { background: var(--accent); box-shadow: 0 0 6px var(--accent-glow); }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    top: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-120px);
+    background: var(--surface);
+    color: #fff;
+    padding: 12px 24px;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    pointer-events: none;
+    z-index: 100;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Footer hint */
+  .hint {
+    margin-top: 32px;
+    font-size: 0.72rem;
+    color: #444;
+  }
+
+  .hint kbd {
+    background: var(--surface);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: inherit;
+    border: 1px solid #333;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <div class="title">🍅 番茄钟</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-mode="work" onclick="setMode('work')">专注</button>
+    <button class="tab" data-mode="shortBreak" onclick="setMode('shortBreak')">短休</button>
+    <button class="tab" data-mode="longBreak" onclick="setMode('longBreak')">长休</button>
+  </div>
+
+  <div class="timer-ring-wrap">
+    <svg class="timer-ring" viewBox="0 0 280 280">
+      <circle class="ring-bg" cx="140" cy="140" r="128"/>
+      <circle class="ring-progress" id="ring" cx="140" cy="140" r="128"
+        stroke-dasharray="804.25" stroke-dashoffset="0"/>
+    </svg>
+    <div class="time-display" id="timeDisplay">25:00</div>
+  </div>
+
+  <div class="status-text" id="statusText">准备开始专注</div>
+
+  <div class="btn-row">
+    <button class="btn" onclick="resetTimer()" title="重置">⟲</button>
+    <button class="btn btn-play" id="btnPlay" onclick="toggleTimer()" title="开始 / 暂停">▶</button>
+    <button class="btn" onclick="skipSession()" title="跳过">⏭</button>
+  </div>
+
+  <div class="session-info">
+    <div>已完成 <span id="doneCount">0</span> 个番茄</div>
+    <div>今日 <span id="todayCount">0</span> 个番茄</div>
+  </div>
+
+  <div class="dots" id="dots"></div>
+
+  <div class="hint">
+    按 <kbd>Space</kbd> 开始/暂停 &nbsp; <kbd>R</kbd> 重置 &nbsp; <kbd>→</kbd> 跳过
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Config ─────────────────────────────────────
+const CONFIG = {
+  work: 25 * 60,
+  shortBreak: 5 * 60,
+  longBreak: 15 * 60,
+  longBreakInterval: 4,
+};
+
+const RING_LENGTH = 2 * Math.PI * 128; // ~804.25
+
+// ── State ──────────────────────────────────────
+let mode = 'work';
+let timeLeft = CONFIG.work;
+let totalDuration = CONFIG.work;
+let timerId = null;
+let isRunning = false;
+let completedSessions = 0;
+let todaySessions = 0;
+let todayDate = getDateKey();
+
+// ── DOM ────────────────────────────────────────
+const $time = document.getElementById('timeDisplay');
+const $ring = document.getElementById('ring');
+const $btnPlay = document.getElementById('btnPlay');
+const $status = document.getElementById('statusText');
+const $doneCount = document.getElementById('doneCount');
+const $todayCount = document.getElementById('todayCount');
+const $dots = document.getElementById('dots');
+const $toast = document.getElementById('toast');
+
+// ── Load persisted ─────────────────────────────
+function loadState() {
+  const raw = localStorage.getItem('pomodoro_state');
+  if (raw) {
+    try {
+      const s = JSON.parse(raw);
+      completedSessions = s.completedSessions ?? 0;
+      todaySessions = s.todaySessions ?? 0;
+      todayDate = s.todayDate ?? getDateKey();
+      if (todayDate !== getDateKey()) {
+        todaySessions = 0;
+        todayDate = getDateKey();
+      }
+    } catch { /* ignore */ }
+  }
+}
+
+function saveState() {
+  localStorage.setItem('pomodoro_state', JSON.stringify({
+    completedSessions,
+    todaySessions,
+    todayDate,
+  }));
+}
+
+function getDateKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+// ── Audio ──────────────────────────────────────
+function playChime() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const notes = [523.25, 659.25, 783.99]; // C5 E5 G5
+  notes.forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.15, ctx.currentTime + i * 0.15);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.15 + 0.4);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(ctx.currentTime + i * 0.15);
+    osc.stop(ctx.currentTime + i * 0.15 + 0.4);
+  });
+}
+
+function playClick() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.value = 800;
+  gain.gain.setValueAtTime(0.08, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.1);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(ctx.currentTime);
+  osc.stop(ctx.currentTime + 0.1);
+}
+
+// ── Toast ──────────────────────────────────────
+let toastTimer = null;
+function showToast(msg) {
+  $toast.textContent = msg;
+  $toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $toast.classList.remove('show'), 2000);
+}
+
+// ── Render ─────────────────────────────────────
+function formatTime(s) {
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+}
+
+function updateRing() {
+  const progress = timeLeft / totalDuration;
+  const offset = RING_LENGTH * (1 - progress);
+  $ring.setAttribute('stroke-dashoffset', offset);
+}
+
+function updateUI() {
+  $time.textContent = formatTime(timeLeft);
+  updateRing();
+
+  if (mode === 'work') {
+    $status.textContent = isRunning ? '专注中…' : '准备开始专注';
+    $status.className = isRunning ? 'status-text working' : 'status-text';
+    $ring.classList.remove('break');
+  } else {
+    const label = mode === 'shortBreak' ? '短休' : '长休';
+    $status.textContent = isRunning ? `${label}中…` : `准备${label}`;
+    $status.className = isRunning ? 'status-text breaking' : 'status-text';
+    $ring.classList.add('break');
+  }
+
+  // Play button
+  if (isRunning) {
+    $btnPlay.textContent = '⏸';
+    $btnPlay.classList.add('running');
+  } else {
+    $btnPlay.textContent = '▶';
+    $btnPlay.classList.remove('running');
+  }
+
+  $doneCount.textContent = completedSessions;
+  $todayCount.textContent = todaySessions;
+  saveState();
+}
+
+// ── Tabs ───────────────────────────────────────
+function setMode(m) {
+  if (isRunning) return; // lock during run
+  mode = m;
+  timeLeft = CONFIG[mode];
+  totalDuration = CONFIG[mode];
+  updateTabUI();
+  updateUI();
+}
+
+function updateTabUI() {
+  document.querySelectorAll('.tab').forEach(t => {
+    t.classList.remove('active', 'break-active');
+    if (t.dataset.mode === mode) {
+      if (mode === 'work') {
+        t.classList.add('active');
+      } else {
+        t.classList.add('break-active');
+      }
+    }
+  });
+}
+
+// ── Timer logic ────────────────────────────────
+function startTimer() {
+  if (timerId) return;
+  isRunning = true;
+  const tickStart = performance.now();
+  const startLeft = timeLeft;
+
+  timerId = setInterval(() => {
+    const elapsed = Math.floor((performance.now() - tickStart) / 1000);
+    timeLeft = Math.max(0, startLeft - elapsed);
+
+    updateUI();
+
+    if (timeLeft <= 0) {
+      finishSession();
+    }
+  }, 200);
+
+  updateUI();
+}
+
+function pauseTimer() {
+  clearInterval(timerId);
+  timerId = null;
+  isRunning = false;
+  updateUI();
+}
+
+function toggleTimer() {
+  playClick();
+  if (isRunning) {
+    pauseTimer();
+    showToast('已暂停');
+  } else {
+    if (timeLeft <= 0) {
+      resetTimer();
+    }
+    startTimer();
+    showToast(mode === 'work' ? '开始专注！' : '开始休息~');
+  }
+}
+
+function resetTimer() {
+  pauseTimer();
+  timeLeft = CONFIG[mode];
+  totalDuration = CONFIG[mode];
+  updateUI();
+  showToast('已重置');
+}
+
+function skipSession() {
+  if (isRunning) {
+    pauseTimer();
+  }
+  timeLeft = 0;
+  finishSession();
+}
+
+function finishSession() {
+  clearInterval(timerId);
+  timerId = null;
+  isRunning = false;
+
+  playChime();
+
+  if (mode === 'work') {
+    completedSessions++;
+    todaySessions++;
+    updateDots();
+
+    if (completedSessions % CONFIG.longBreakInterval === 0) {
+      mode = 'longBreak';
+      showToast('🍅 完成！该长休了~');
+    } else {
+      mode = 'shortBreak';
+      showToast('🍅 完成！休息一下~');
+    }
+  } else {
+    mode = 'work';
+    showToast('休息结束，继续加油！');
+  }
+
+  timeLeft = CONFIG[mode];
+  totalDuration = CONFIG[mode];
+  updateTabUI();
+  updateUI();
+  updateDots();
+}
+
+// ── Dots ───────────────────────────────────────
+function updateDots() {
+  const cycle = completedSessions % CONFIG.longBreakInterval || CONFIG.longBreakInterval;
+  let html = '';
+  for (let i = 0; i < CONFIG.longBreakInterval; i++) {
+    html += `<div class="dot${i < cycle ? ' done' : ''}"></div>`;
+  }
+  $dots.innerHTML = html;
+}
+
+// ── Keyboard ───────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+  switch (e.code) {
+    case 'Space':
+      e.preventDefault();
+      toggleTimer();
+      break;
+    case 'KeyR':
+      resetTimer();
+      break;
+    case 'ArrowRight':
+      skipSession();
+      break;
+    case 'Digit1':
+      setMode('work');
+      break;
+    case 'Digit2':
+      setMode('shortBreak');
+      break;
+    case 'Digit3':
+      setMode('longBreak');
+      break;
+  }
+});
+
+// ── Init ───────────────────────────────────────
+loadState();
+if (todayDate !== getDateKey()) {
+  todaySessions = 0;
+  todayDate = getDateKey();
+}
+updateUI();
+updateDots();
+updateTabUI();
+</script>
+</body>
+</html>
